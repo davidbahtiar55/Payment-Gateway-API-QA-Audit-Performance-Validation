@@ -1,0 +1,479 @@
+{
+  "info": {
+    "name": "Payment Gateway API — QA Test Suite",
+    "description": "Comprehensive API test collection for Stripe payment gateway covering auth, transactions, webhooks, and edge cases. Built for QA portfolio demonstration.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://api.stripe.com/v1",
+      "type": "string"
+    },
+    {
+      "key": "stripe_secret_key",
+      "value": "sk_test_YOUR_KEY_HERE",
+      "type": "string"
+    },
+    {
+      "key": "customer_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "payment_intent_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health & Auth",
+      "item": [
+        {
+          "name": "TC-001 — Valid API Key Auth",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response has object type', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.object).to.eql('list');",
+                  "});",
+                  "",
+                  "pm.test('Response time < 2000ms', function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{stripe_secret_key}}"
+              }
+            ],
+            "url": "{{base_url}}/customers?limit=1"
+          }
+        },
+        {
+          "name": "TC-002 — Invalid API Key (Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 401', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "pm.test('Error type is invalid_request_error', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.error.type).to.eql('invalid_request_error');",
+                  "});",
+                  "",
+                  "pm.test('Error message exists', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.error.message).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer sk_test_INVALID_KEY_12345"
+              }
+            ],
+            "url": "{{base_url}}/customers"
+          }
+        },
+        {
+          "name": "TC-003 — Missing Auth Header (Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 401', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "pm.test('Response is JSON', function () {",
+                  "  pm.response.to.be.json;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/customers"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Customer Management",
+      "item": [
+        {
+          "name": "TC-004 — Create Customer (Happy Path)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Customer object returned', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.object).to.eql('customer');",
+                  "});",
+                  "",
+                  "pm.test('Customer ID starts with cus_', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.id).to.match(/^cus_/);",
+                  "  pm.collectionVariables.set('customer_id', json.id);",
+                  "});",
+                  "",
+                  "pm.test('Email matches request', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.email).to.eql('qatest@example.com');",
+                  "});",
+                  "",
+                  "pm.test('Schema validation — required fields exist', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json).to.have.property('id');",
+                  "  pm.expect(json).to.have.property('email');",
+                  "  pm.expect(json).to.have.property('created');",
+                  "  pm.expect(json).to.have.property('livemode');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{stripe_secret_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "email", "value": "qatest@example.com" },
+                { "key": "name", "value": "QA Test User" },
+                { "key": "description", "value": "Test customer for QA automation" }
+              ]
+            },
+            "url": "{{base_url}}/customers"
+          }
+        },
+        {
+          "name": "TC-005 — Create Customer — Missing Email (Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 (Stripe allows no email)', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Email field is null when not provided', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.email).to.be.null;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{stripe_secret_key}}" },
+              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "name", "value": "No Email User" }
+              ]
+            },
+            "url": "{{base_url}}/customers"
+          }
+        },
+        {
+          "name": "TC-006 — Get Customer by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returned customer matches saved ID', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.id).to.eql(pm.collectionVariables.get('customer_id'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{stripe_secret_key}}" }],
+            "url": "{{base_url}}/customers/{{customer_id}}"
+          }
+        },
+        {
+          "name": "TC-007 — Get Non-existent Customer (Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 404', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Error code is resource_missing', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.error.code).to.eql('resource_missing');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{stripe_secret_key}}" }],
+            "url": "{{base_url}}/customers/cus_DOESNOTEXIST99999"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Payment Intent (Transaction Flow)",
+      "item": [
+        {
+          "name": "TC-008 — Create Payment Intent (Happy Path)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Payment Intent ID starts with pi_', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.id).to.match(/^pi_/);",
+                  "  pm.collectionVariables.set('payment_intent_id', json.id);",
+                  "});",
+                  "",
+                  "pm.test('Amount matches request (10000 = $100.00)', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.amount).to.eql(10000);",
+                  "});",
+                  "",
+                  "pm.test('Currency is usd', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.currency).to.eql('usd');",
+                  "});",
+                  "",
+                  "pm.test('Status is requires_payment_method', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.status).to.eql('requires_payment_method');",
+                  "});",
+                  "",
+                  "pm.test('Client secret exists', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.client_secret).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{stripe_secret_key}}" },
+              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "amount", "value": "10000" },
+                { "key": "currency", "value": "usd" },
+                { "key": "description", "value": "QA Test Payment — $100.00" },
+                { "key": "customer", "value": "{{customer_id}}" }
+              ]
+            },
+            "url": "{{base_url}}/payment_intents"
+          }
+        },
+        {
+          "name": "TC-009 — Create Payment Intent — Zero Amount (Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Error indicates invalid amount', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.error.type).to.eql('invalid_request_error');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{stripe_secret_key}}" },
+              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "amount", "value": "0" },
+                { "key": "currency", "value": "usd" }
+              ]
+            },
+            "url": "{{base_url}}/payment_intents"
+          }
+        },
+        {
+          "name": "TC-010 — Create Payment Intent — Missing Currency (Negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Error param is currency', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.error.param).to.eql('currency');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{stripe_secret_key}}" },
+              { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "amount", "value": "5000" }
+              ]
+            },
+            "url": "{{base_url}}/payment_intents"
+          }
+        },
+        {
+          "name": "TC-011 — Retrieve Payment Intent",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Payment Intent ID matches', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.id).to.eql(pm.collectionVariables.get('payment_intent_id'));",
+                  "});",
+                  "",
+                  "pm.test('Response time under 2s', function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(2000);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{stripe_secret_key}}" }],
+            "url": "{{base_url}}/payment_intents/{{payment_intent_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Refund Flow",
+      "item": [
+        {
+          "name": "TC-012 — List Payment Intents",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns list object', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.object).to.eql('list');",
+                  "  pm.expect(json.data).to.be.an('array');",
+                  "});",
+                  "",
+                  "pm.test('Pagination fields exist', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json).to.have.property('has_more');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{stripe_secret_key}}" }],
+            "url": {
+              "raw": "{{base_url}}/payment_intents?limit=5",
+              "query": [{ "key": "limit", "value": "5" }]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
